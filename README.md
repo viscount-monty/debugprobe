@@ -47,32 +47,81 @@ Debug Probe documentation can be found at the [Raspberry Pi documentation](https
 
 For the purpose of making changes or studying of the code, you may want to compile the code yourself.
 
+### Prerequisites
+
+You need standard host build tools (`cmake`, `make`, `g++`, `python3`, `git`) and a standard **`arm-none-eabi-gcc` toolchain (GCC >= 8, recommended 9+)**.
+
+Choose **one** of the following compiler options:
+
+#### Option 1: System ARM GCC (Debian/Ubuntu/Mint)
+```bash
+sudo apt install cmake build-essential python3 git gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+```
+
+#### Option 2: Existing PlatformIO ARM GCC Compiler
+If PlatformIO is installed, it stores its ARM GCC toolchain under `~/.platformio/packages/toolchain-gccarmnoneeabi`.
+
+1. Check the installed GCC version:
+   ```bash
+   ~/.platformio/packages/toolchain-gccarmnoneeabi/bin/arm-none-eabi-gcc --version
+   ```
+2. **GCC >= 8 is required.** If PlatformIO currently only has GCC 7.x installed (for example `7.2.1` from older nRF52 packages, which fails with `error: initializer element is not constant` in `src/tusb_edpt_handler.c`), install a newer ARM GCC toolchain side-by-side via PlatformIO:
+   ```bash
+   pio pkg install -g -t "platformio/toolchain-gccarmnoneeabi@^1.120301.0"
+   ```
+3. Point `PICO_TOOLCHAIN_PATH` to the compatible PlatformIO toolchain directory (check `ls -d ~/.platformio/packages/toolchain-gccarmnoneeabi*` if multiple versions are installed):
+   ```bash
+   export PICO_TOOLCHAIN_PATH="$HOME/.platformio/packages/toolchain-gccarmnoneeabi"
+   # Or, if installed side-by-side as a versioned directory:
+   # export PICO_TOOLCHAIN_PATH="$HOME/.platformio/packages/toolchain-gccarmnoneeabi@1.120301.0"
+   ```
+
+#### Option 3: Another Installed ARM GCC (e.g. Arduino Package)
+Any standard GNU Arm Embedded Toolchain (GCC >= 8) works via `PICO_TOOLCHAIN_PATH`:
+```bash
+export PICO_TOOLCHAIN_PATH="$HOME/.arduino15/packages/rakwireless/tools/arm-none-eabi-gcc/9-2019q4"
+```
+> **Note:** Arduino-Pico's custom `pqt-gcc` toolchain (`~/.arduino15/packages/rp2040/tools/pqt-gcc/...`) is **not** compatible because its newlib is built with retargetable locking (`undefined reference to __retarget_lock_acquire_recursive`).
+
+### Building the Firmware
+
 First, clone the repository:
 ```bash
 git clone https://github.com/raspberrypi/debugprobe
 cd debugprobe
 ```
 
-Initialize and update the submodules:
+From the repository root, run `make`:
 ```bash
- git submodule update --init --recursive
+make
 ```
 
-Then create and switch to the build directory:
+What `make` does automatically:
+- Initializes the `freertos` git submodule if it isn't checked out yet.
+- Uses your `PICO_SDK_PATH` (must be Pico SDK **2.3.0 or greater**) if set in the environment; otherwise automatically sets `PICO_SDK_FETCH_FROM_GIT=ON` to download the Pico SDK into `build/` on the first build (the first build takes ~1–2 minutes while fetching the SDK and building `picotool`).
+- Creates `build/` and compiles `build/debugprobe_on_waveshare_rp2040_zero.uf2`.
+
+You can then upload `build/debugprobe_on_waveshare_rp2040_zero.uf2` to your Waveshare RP2040-Zero via the UF2 bootloader (hold **BOOT**, press **RESET**).
+
+> **Note:** If you change compilers (`PICO_TOOLCHAIN_PATH`) or switch after a failed CMake run, run `make clean` first so CMake doesn't reuse a stale cached compiler.
+
+To override options or clean `build/` from the repo root:
 ```bash
- mkdir build
- cd build
+make PICO_BOARD=pico
+make PICO_BOARD=debug_probe
+make PICO_SDK_PATH=/path/to/pico-sdk
+make PICO_TOOLCHAIN_PATH=/path/to/arm-none-eabi-gcc
+make clean
 ```
 
-If your environment doesn't contain `PICO_SDK_PATH`, then either add it to your environment variables with `export PICO_SDK_PATH=/path/to/sdk` or add `-DPICO_SDK_PATH=/path/to/sdk` to the arguments to CMake below. `PICO_SDK_PATH` must point to a version 2.3.0 or greater install.
-
-Run cmake and build the code (builds for the Waveshare RP2040-Zero by default on this branch):
+Alternatively, you can configure and build with CMake directly:
 ```bash
- cmake ..
- make
+git submodule update --init --recursive
+mkdir build
+cd build
+cmake -DPICO_SDK_FETCH_FROM_GIT=ON ..
+make
 ```
-
-Done! You should now have a `debugprobe_on_waveshare_rp2040_zero.uf2` that you can upload to your Waveshare RP2040-Zero via the UF2 bootloader (hold **BOOT**, press **RESET**).
 
 ## Building for the Raspberry Pi Debug Probe
 
