@@ -35,7 +35,7 @@
 #define PROBE_PIN_SWCLK (PROBE_PIN_OFFSET + 0) // GP2
 #define PROBE_PIN_SWDIO (PROBE_PIN_OFFSET + 1) // GP3
 // Target reset config (open-drain active-low)
-#define PROBE_PIN_RESET 1                      // GP1
+#define PROBE_PIN_RESET 1 // GP1
 
 // UART config (UART1 on right edge header: GP4, GP5)
 #define PROBE_UART_TX 4
@@ -46,11 +46,13 @@
 // Onboard WS2812 RGB status LED (GP16 via waveshare_rp2040_zero.h)
 #define PROBE_RGB_LED_PIN PICO_DEFAULT_WS2812_PIN
 // Brightness level (0-255); 32 is clearly visible without excessive glare
-#define PROBE_RGB_LED_BRIGHTNESS 32
-// Color byte order: 0 = GRB (standard WS2812), 1 = RGB (some RP2040-Zero clones)
+#define PROBE_RGB_LED_BRIGHTNESS 8
+// Color byte order: 0 = GRB (standard WS2812), 1 = RGB (some RP2040-Zero
+// clones)
 #define PROBE_RGB_LED_ORDER_RGB 0
 
-// Keep <= 31 chars (USB string descriptor cap in usb_descriptors.c) and include "CMSIS-DAP"
+// Keep <= 31 chars (USB string descriptor cap in usb_descriptors.c) and include
+// "CMSIS-DAP"
 #define PROBE_PRODUCT_STRING "RP2040-Zero Probe (CMSIS-DAP)"
 
 #endif
