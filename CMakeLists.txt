@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.12)
 
-# build for the Raspberry Pi Debug Probe by default
-set(PICO_BOARD debug_probe CACHE STRING "Board type")
+# build for the Waveshare RP2040-Zero by default on this branch
+set(PICO_BOARD waveshare_rp2040_zero CACHE STRING "Board type")
 
 set(CMAKE_BUILD_TYPE RelWithDebInfo)
 
@@ -24,6 +24,7 @@ add_executable(debugprobe
         src/sw_dp_pio.c
         src/tusb_edpt_handler.c
         src/autobaud.c
+        src/rgb_led.c
 )
 
 target_sources(debugprobe PRIVATE
@@ -45,6 +46,7 @@ target_compile_options(debugprobe PRIVATE -Wall)
 pico_generate_pio_header(debugprobe ${CMAKE_CURRENT_LIST_DIR}/src/probe.pio)
 pico_generate_pio_header(debugprobe ${CMAKE_CURRENT_LIST_DIR}/src/probe_oen.pio)
 pico_generate_pio_header(debugprobe ${CMAKE_CURRENT_LIST_DIR}/src/autobaud.pio)
+pico_generate_pio_header(debugprobe ${CMAKE_CURRENT_LIST_DIR}/src/ws2812.pio)
 
 target_include_directories(debugprobe PRIVATE src)
 

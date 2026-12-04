@@ -39,6 +39,7 @@
 #include "tusb.h"
 
 #include "probe_config.h"
+#include "rgb_led.h"
 #include "probe.h"
 #include "cdc_uart.h"
 #include "autobaud.h"
@@ -149,6 +150,7 @@ int main(void) {
     bi_decl_config();
 
     board_init();
+    rgb_led_init();
     usb_serial_init();
     cdc_uart_init();
     tusb_init();
@@ -262,6 +264,7 @@ void tud_suspend_cb(bool remote_wakeup_en)
     if (autobaud_running)
       autobaud_wait_stop();
     vTaskSuspend(autobaud_taskhandle);
+    rgb_led_set_suspended(true);
   }
   /* slow down clk_sys for power saving ? */
 }
@@ -270,6 +273,7 @@ void tud_resume_cb(void)
 {
   probe_info("Resumed\n");
   if (was_configured) {
+    rgb_led_set_suspended(false);
     vTaskResume(uart_taskhandle);
     vTaskResume(dap_taskhandle);
     vTaskResume(autobaud_taskhandle);
@@ -287,6 +291,8 @@ void tud_unmount_cb(void)
     autobaud_wait_stop();
   vTaskSuspend(autobaud_taskhandle);
   vTaskDelete(autobaud_taskhandle);
+  rgb_led_set_suspended(false);
+  rgb_led_set_cdc_connected(false);
   was_configured = 0;
 }
 

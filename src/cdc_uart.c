@@ -30,6 +30,7 @@
 #include "autobaud.h"
 
 #include "probe_config.h"
+#include "rgb_led.h"
 
 TaskHandle_t uart_taskhandle;
 TickType_t last_wake, interval = 100;
@@ -43,11 +44,11 @@ static uint8_t rx_buf[32];
 #define DEBOUNCE_MS 40
 static uint debounce_ticks = 5;
 
-#ifdef PROBE_UART_TX_LED
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
 static volatile uint tx_led_debounce;
 #endif
 
-#ifdef PROBE_UART_RX_LED
+#if defined(PROBE_UART_RX_LED) || defined(PROBE_RGB_LED_PIN)
 static uint rx_led_debounce;
 #endif
 
@@ -60,13 +61,17 @@ void cdc_uart_init(void) {
     gpio_set_pulls(PROBE_UART_RX, 1, 0);
     uart_init(PROBE_UART_INTERFACE, PROBE_UART_BAUDRATE);
 
-#ifdef PROBE_UART_TX_LED
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
     tx_led_debounce = 0;
+#endif
+#ifdef PROBE_UART_TX_LED
     gpio_init(PROBE_UART_TX_LED);
     gpio_set_dir(PROBE_UART_TX_LED, GPIO_OUT);
 #endif
-#ifdef PROBE_UART_RX_LED
+#if defined(PROBE_UART_RX_LED) || defined(PROBE_RGB_LED_PIN)
     rx_led_debounce = 0;
+#endif
+#ifdef PROBE_UART_RX_LED
     gpio_init(PROBE_UART_RX_LED);
     gpio_set_dir(PROBE_UART_RX_LED, GPIO_OUT);
 #endif
@@ -110,12 +115,21 @@ bool cdc_task(void)
     if (tud_cdc_connected()) {
         was_connected = 1;
         int written = 0;
+#ifdef PROBE_RGB_LED_PIN
+        bool rx_led_on = false;
+        bool tx_led_on = false;
+#endif
         /* Implicit overflow if we don't write all the bytes to the host.
          * Also throw away bytes if we can't write... */
         if (rx_len) {
 #ifdef PROBE_UART_RX_LED
           gpio_put(PROBE_UART_RX_LED, 1);
+#endif
+#if defined(PROBE_UART_RX_LED) || defined(PROBE_RGB_LED_PIN)
           rx_led_debounce = debounce_ticks;
+#endif
+#ifdef PROBE_RGB_LED_PIN
+          rx_led_on = true;
 #endif
           written = MIN(tud_cdc_write_available(), rx_len);
           if (rx_len > written)
@@ -126,11 +140,17 @@ bool cdc_task(void)
             tud_cdc_write_flush();
           }
         } else {
-#ifdef PROBE_UART_RX_LED
-          if (rx_led_debounce)
+#if defined(PROBE_UART_RX_LED) || defined(PROBE_RGB_LED_PIN)
+          if (rx_led_debounce) {
             rx_led_debounce--;
-          else
+#ifdef PROBE_RGB_LED_PIN
+            rx_led_on = true;
+#endif
+          } else {
+#ifdef PROBE_UART_RX_LED
             gpio_put(PROBE_UART_RX_LED, 0);
+#endif
+          }
 #endif
         }
 
@@ -140,18 +160,29 @@ bool cdc_task(void)
         size_t tx_len;
 #ifdef PROBE_UART_TX_LED
         gpio_put(PROBE_UART_TX_LED, 1);
+#endif
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
         tx_led_debounce = debounce_ticks;
+#endif
+#ifdef PROBE_RGB_LED_PIN
+        tx_led_on = true;
 #endif
         /* Batch up to half a FIFO of data - don't clog up on RX */
         watermark = MIN(watermark, 16);
         tx_len = tud_cdc_read(tx_buf, watermark);
         uart_write_blocking(PROBE_UART_INTERFACE, tx_buf, tx_len);
       } else {
-#ifdef PROBE_UART_TX_LED
-          if (tx_led_debounce)
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
+          if (tx_led_debounce) {
             tx_led_debounce--;
-          else
+#ifdef PROBE_RGB_LED_PIN
+            tx_led_on = true;
+#endif
+          } else {
+#ifdef PROBE_UART_TX_LED
             gpio_put(PROBE_UART_TX_LED, 0);
+#endif
+          }
 #endif
       }
       /* Pending break handling */
@@ -159,21 +190,31 @@ bool cdc_task(void)
         if (((int)break_expiry - (int)xTaskGetTickCount()) < 0) {
           timed_break = false;
           uart_set_break(PROBE_UART_INTERFACE, false);
-#ifdef PROBE_UART_TX_LED
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
           tx_led_debounce = 0;
+#endif
+#ifdef PROBE_RGB_LED_PIN
+          tx_led_on = false;
 #endif
         } else {
           keep_alive = true;
         }
       }
+#ifdef PROBE_RGB_LED_PIN
+      rgb_led_set_uart_activity(tx_led_on, rx_led_on);
+#endif
     } else if (was_connected) {
       tud_cdc_write_clear();
       uart_set_break(PROBE_UART_INTERFACE, false);
       timed_break = false;
       was_connected = 0;
-#ifdef PROBE_UART_TX_LED
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
       tx_led_debounce = 0;
 #endif
+#if defined(PROBE_UART_RX_LED) || defined(PROBE_RGB_LED_PIN)
+      rx_led_debounce = 0;
+#endif
+      rgb_led_set_cdc_connected(false);
       cdc_tx_oe = 0;
     }
     return keep_alive;
@@ -200,6 +241,12 @@ void cdc_thread(void *ptr)
   BaseType_t delayed;
   last_wake = xTaskGetTickCount();
   bool keep_alive;
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
+  tx_led_debounce = 0;
+#endif
+#if defined(PROBE_UART_RX_LED) || defined(PROBE_RGB_LED_PIN)
+  rx_led_debounce = 0;
+#endif
   /* Threaded with a polling interval that scales according to linerate */
   while (1) {
     keep_alive = cdc_task();
@@ -303,14 +350,21 @@ void tud_cdc_line_state_cb(uint8_t itf, bool dtr, bool rts)
     vTaskSuspend(uart_taskhandle);
 #ifdef PROBE_UART_RX_LED
     gpio_put(PROBE_UART_RX_LED, 0);
+#endif
+#if defined(PROBE_UART_RX_LED) || defined(PROBE_RGB_LED_PIN)
     rx_led_debounce = 0;
 #endif
 #ifdef PROBE_UART_TX_LED
     gpio_put(PROBE_UART_TX_LED, 0);
+#endif
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
     tx_led_debounce = 0;
 #endif
-  } else
+    rgb_led_set_cdc_connected(false);
+  } else {
+    rgb_led_set_cdc_connected(true);
     vTaskResume(uart_taskhandle);
+  }
 }
 
 void tud_cdc_send_break_cb(uint8_t itf, uint16_t wValue) {
@@ -318,25 +372,32 @@ void tud_cdc_send_break_cb(uint8_t itf, uint16_t wValue) {
     case 0:
     uart_set_break(PROBE_UART_INTERFACE, false);
     timed_break = false;
-#ifdef PROBE_UART_TX_LED
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
     tx_led_debounce = 0;
 #endif
+    rgb_led_set_tx(false);
     break;
     case 0xffff:
     uart_set_break(PROBE_UART_INTERFACE, true);
     timed_break = false;
 #ifdef PROBE_UART_TX_LED
     gpio_put(PROBE_UART_TX_LED, 1);
+#endif
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
     tx_led_debounce = 1 << 30;
 #endif
+    rgb_led_set_tx(true);
     break;
     default:
     uart_set_break(PROBE_UART_INTERFACE, true);
     timed_break = true;
 #ifdef PROBE_UART_TX_LED
     gpio_put(PROBE_UART_TX_LED, 1);
+#endif
+#if defined(PROBE_UART_TX_LED) || defined(PROBE_RGB_LED_PIN)
     tx_led_debounce = 1 << 30;
 #endif
+    rgb_led_set_tx(true);
     break_expiry = xTaskGetTickCount() + (wValue * (configTICK_RATE_HZ / 1000));
     break;
   }

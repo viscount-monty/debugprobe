@@ -45,5 +45,8 @@ void bi_decl_config()
 #ifdef PROBE_UART_DTR
     bi_decl(bi_1pin_with_name(PROBE_UART_DTR, "PROBE UART DTR"));
 #endif
+#ifdef PROBE_RGB_LED_PIN
+    bi_decl(bi_1pin_with_name(PROBE_RGB_LED_PIN, "PROBE RGB LED"));
+#endif
 
 }

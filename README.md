@@ -1,6 +1,37 @@
 # Debugprobe
 
-Firmware source for the Raspberry Pi Debug Probe SWD/UART accessory. Can also be run on a Raspberry Pi Pico or Pico 2.
+Firmware source for the Raspberry Pi Debug Probe SWD/UART accessory. Configured on this branch for the **Waveshare RP2040-Zero**, and can also be built for the Raspberry Pi Debug Probe, Pico, or Pico 2.
+
+## Waveshare RP2040-Zero Pinout
+
+Viewing the board from the **top (component) side** with the **USB-C port at the top**:
+
+| Function | RP2040-Zero Pin | Board Location | Target Connection / Notes |
+| :--- | :--- | :--- | :--- |
+| **5V** | `5V` | Left edge, pin 1 | USB VBUS 5V power output (optional) |
+| **GND** | `GND` | Left edge, pin 2 | Target `GND` (required) |
+| **3V3** | `3V3` | Left edge, pin 3 | Regulated 3.3V output from onboard LDO (optional) |
+| **UART TX** | `GP4` (`UART1 TX`) | Right edge, pin 5 | Target `UART RX` (3.3V logic) |
+| **UART RX** | `GP5` (`UART1 RX`) | Right edge, pin 6 | Target `UART TX` (3.3V logic) |
+| **nRESET** | `GP1` | Right edge, pin 2 | Target `RUN` / `nRESET` (optional, active-low open-drain) |
+| **SWCLK** | `GP2` | Right edge, pin 3 | Target `SWCLK` (SWD debug) |
+| **SWDIO** | `GP3` | Right edge, pin 4 | Target `SWDIO` (SWD debug) |
+| **Status LED** | `GP16` *(internal)* | Onboard WS2812 RGB LED | Serial/UART status indicator |
+
+## Status LED
+
+The onboard WS2812 RGB LED (`GP16`) indicates USB CDC serial port connection and UART TX/RX traffic:
+
+| LED Color | Status |
+| :--- | :--- |
+| **Red** | Serial port is not currently open on the host (`DTR` de-asserted / power-on / disconnected) |
+| **Yellow** | Serial port is open on the host (`DTR` asserted) and idle |
+| **Green** | UART **TX** activity (Host &rarr; Target, or UART break) |
+| **Blue** | UART **RX** activity (Target &rarr; Host) |
+| **Cyan** *(Green + Blue)* | Simultaneous UART **TX** and **RX** activity |
+| **Off** | Enumerated USB host is suspended (e.g. host PC asleep) |
+
+> **Note:** Brightness (`PROBE_RGB_LED_BRIGHTNESS`, default `32`) and WS2812 byte order (`PROBE_RGB_LED_ORDER_RGB`, default `0` for standard GRB; set to `1` if a clone board has swapped red/green channels) can be adjusted in `include/board_waveshare_rp2040_zero_config.h`.
 
 [Raspberry Pi Debug Probe product page](https://www.raspberrypi.com/products/debug-probe/)
 
@@ -35,13 +66,33 @@ Then create and switch to the build directory:
 
 If your environment doesn't contain `PICO_SDK_PATH`, then either add it to your environment variables with `export PICO_SDK_PATH=/path/to/sdk` or add `-DPICO_SDK_PATH=/path/to/sdk` to the arguments to CMake below. `PICO_SDK_PATH` must point to a version 2.3.0 or greater install.
 
-Run cmake and build the code:
+Run cmake and build the code (builds for the Waveshare RP2040-Zero by default on this branch):
 ```bash
  cmake ..
  make
 ```
 
-Done! You should now have a `debugprobe.uf2` that you can upload to your Debug Probe via the UF2 bootloader.
+Done! You should now have a `debugprobe_on_waveshare_rp2040_zero.uf2` that you can upload to your Waveshare RP2040-Zero via the UF2 bootloader (hold **BOOT**, press **RESET**).
+
+## Building for the Raspberry Pi Debug Probe
+
+To build for the official Raspberry Pi Debug Probe accessory, pass `-DPICO_BOARD=debug_probe`:
+```bash
+cmake -DPICO_BOARD=debug_probe ..
+make
+```
+
+This will output `debugprobe.uf2`.
+
+## Building for the Waveshare RP2040-Zero
+
+On the `rp2040-zero` branch, `waveshare_rp2040_zero` is the default board target. You can also specify it explicitly:
+```bash
+cmake -DPICO_BOARD=waveshare_rp2040_zero ..
+make
+```
+
+This builds `debugprobe_on_waveshare_rp2040_zero.uf2`.
 
 ## Building for the Pico 1
 
