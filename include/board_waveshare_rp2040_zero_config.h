@@ -46,7 +46,7 @@
 // Onboard WS2812 RGB status LED (GP16 via waveshare_rp2040_zero.h)
 #define PROBE_RGB_LED_PIN PICO_DEFAULT_WS2812_PIN
 // Brightness level (0-255); 32 is clearly visible without excessive glare
-#define PROBE_RGB_LED_BRIGHTNESS 8
+#define PROBE_RGB_LED_BRIGHTNESS 4
 // Color byte order: 0 = GRB (standard WS2812), 1 = RGB (some RP2040-Zero
 // clones)
 #define PROBE_RGB_LED_ORDER_RGB 0
